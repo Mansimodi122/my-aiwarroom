@@ -1,60 +1,21 @@
-def validate_parameters(template_key: str, raw: dict | None) -> dict[str, str]:
-    """
-    Check scenario parameters against the template and fill in defaults.
+# Tool configuration only; this project is not packaged.
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["old_code", "*/migrations/*"]
 
-    Returns plain strings (e.g. {"outage_hours": "4"}) so the result can be stored in a
-    JSON column without float rounding. Raises CatalogError listing every bad field.
-    """
-    template = TEMPLATES.get(template_key)
-    if template is None:
-        raise CatalogError({"template_key": "is not a known scenario template"})
-    raw = raw or {}
-    known = {p.key: p for p in template.parameters}
-    errors = {key: "is not a parameter of this scenario" for key in raw if key not in known}
-    clean: dict[str, str] = {}
-    for key, spec in known.items():
-        value = raw.get(key, spec.default)
-        if value is None or value == "":
-            errors[key] = "is required"
-            continue
-        try:
-            clean[key] = str(spec.parse(value))
-        except ValueError as error:
-            errors[key] = str(error)
-    if errors:
-        raise CatalogError(errors)
-    return clean
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
 
-
-def missing_inputs(template_key: str, available: set[str]) -> list[str]:
-    """Assumptions a template needs that the business hasn't provided yet."""
-    return [key for key in TEMPLATES[template_key].required_inputs if key not in available]
-
-
-def describe(field_spec: Field) -> dict:
-    """JSON-friendly description, used by the API and the input forms."""
-    return {
-        "key": field_spec.key,
-        "label": field_spec.label,
-        "unit": field_spec.unit,
-        "minimum": str(field_spec.minimum) if field_spec.minimum is not None else None,
-        "maximum": str(field_spec.maximum) if field_spec.maximum is not None else None,
-        "default": field_spec.default,
-        "choices": list(field_spec.choices),
-        "help": field_spec.help,
-    }
-
-
-__all__ = [
-    "IDEA",
-    "OPERATING",
-    "INPUTS",
-    "TEMPLATES",
-    "CatalogError",
-    "Field",
-    "Template",
-    "parse_input",
-    "validate_parameters",
-    "missing_inputs",
-    "describe",
+[tool.ruff.lint.isort]
+# Our own packages, named so imports are grouped the same way even in a half-built copy
+# of the project (the self-learning guide builds it one app at a time).
+known-first-party = [
+    "accounts", "businesses", "common", "config", "decisions", "intelligence",
+    "simulation_engine", "simulations",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Catalogue tables keep one input per line so they read like a spec sheet.
+"simulation_engine/catalog.py" = ["E501"]
+
